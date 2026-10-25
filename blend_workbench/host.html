@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blend Workbench · Tripo Studio</title>
+<style>
+:root{color-scheme:dark;font:14px system-ui,sans-serif;color:#e7e9ee;background:#14161b}*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column}header{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:1px solid #323640;background:#1c1f25}strong{letter-spacing:.6px}small{color:#a8afbf}.mark{background:#a8e5bd;color:#143222;border-radius:8px;min-width:30px;height:30px;display:grid;place-items:center;font-weight:900}header button{margin-left:auto}button,select{background:#2b3039;color:#f0f2f7;border:1px solid #4a515f;border-radius:6px;padding:8px 12px;cursor:pointer}button:hover{background:#3b4651}iframe{width:100%;flex:1;border:0;background:#17191e}footer{display:flex;align-items:center;gap:12px;padding:10px 22px;border-top:1px solid #323640}#message{flex:1;color:#a8e5bd;font-size:12px}#files{max-width:45vw}#error{padding:24px;color:#ffc2b8;white-space:pre-wrap}dialog{max-width:800px;background:#252932;color:white;border:1px solid #48505f;border-radius:12px}pre{white-space:pre-wrap}@media(max-width:650px){header{padding:10px 14px;gap:9px}header small{display:none}header strong{font-size:12px}header button{white-space:nowrap;font-size:12px}footer{padding:10px 14px;flex-wrap:wrap;gap:8px}#message{flex-basis:100%}#files{flex:1;max-width:75%;min-width:0}footer button{white-space:nowrap}}
+</style></head><body>
+<header><span class="mark">B</span><strong>BLEND WORKBENCH</strong><small>Tripo Studio · 复用本机账号 · 生成消耗 Studio 额度</small><button id="refresh">刷新下载列表</button></header>
+<div id="error" hidden></div><iframe id="app" title="Tripo Studio 工作台" sandbox="allow-scripts allow-downloads allow-forms"></iframe>
+<footer><span id="message">正在连接本机 Tripo 连接器…</span><select id="files" aria-label="选择已下载模型"><option value="">先在工作台下载模型</option></select><button id="import">导入 Blender</button></footer>
+<dialog id="context"><pre id="contextText"></pre><button id="closeContext">关闭</button></dialog>
+<script>
+'use strict';
+const token = new URLSearchParams(location.hash.slice(1)).get('token');
+// The token stays in memory and the URL fragment (never a server access log).
+const app=document.getElementById('app'), message=document.getElementById('message');
+let initial=null, blobUrl=null, target='Blender', importId=null, importTimer=null;
+async function api(route,body={}){const r=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json','X-Workbench-Token':token||''},body:JSON.stringify(body),signal:AbortSignal.timeout(180000)});const j=await r.json();if(!r.ok)throw Error(j.error||r.statusText);return j;}
+function send(value){app.contentWindow.postMessage(value,'*');}
+function context(){return {theme:'dark',locale:'zh-CN',displayMode:'fullscreen',availableDisplayModes:['fullscreen','inline'],platform:'desktop',containerDimensions:{width:app.clientWidth,height:app.clientHeight}};}
+function note(text){message.textContent=text;}
+function showReceipt(receipt){
+ const labels={queued:'等待导入',running:'导入中',succeeded:'已完成',failed:'导入错误',blocked:'等待处理'};
+ note((labels[receipt.state]||receipt.state)+' · '+receipt.message);
+ const pending=['queued','running'].includes(receipt.state);
+ document.getElementById('import').disabled=pending;
+ if(!pending){clearInterval(importTimer);importTimer=null;}
+ else if(!importTimer){importTimer=setInterval(()=>checkImports().catch(e=>{clearInterval(importTimer);importTimer=null;document.getElementById('import').disabled=false;note('连接中断，导入结果待核对：'+e.message);}),1000);}
+}
+async function checkImports(){
+ const data=await api('/imports');
+ if(!importId&&data.receipts.length)importId=data.receipts[data.receipts.length-1].id;
+ const receipt=data.receipts.find(r=>r.id===importId);
+ if(receipt)showReceipt(receipt);
+}
+async function downloads(){const data=await api('/downloads');const select=document.getElementById('files'), selected=select.value;select.replaceChildren(new Option('选择已下载模型',''));data.paths.forEach((p,i)=>select.add(new Option(p.split(/[\\/]/).pop(),String(i))));select.value=selected;if(data.paths.length&&select.value==='')select.value=String(data.paths.length-1);}
+window.addEventListener('message',async e=>{
+ if(e.source!==app.contentWindow||!e.data||e.data.jsonrpc!=='2.0')return;
+ const {id,method,params={}}=e.data;
+ if(!method)return;
+ try{
+  let result={};
+  if(method==='ui/initialize')result={protocolVersion:params.protocolVersion,hostInfo:{name:'Blend Workbench',version:'0.2.0'},hostCapabilities:{openLinks:{},serverTools:{},serverResources:{},logging:{},updateModelContext:{}},hostContext:context()};
+  else if(method==='ui/notifications/initialized'){
+   send({jsonrpc:'2.0',method:'ui/notifications/tool-input',params:{arguments:{view:'assets'}}});
+   send({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:initial});note('已连接 · 导入目标：'+target+'。下载完成后点击导入。');await downloads();await checkImports();return;
+  }else if(method==='tools/call'||method.startsWith('resources/')||method==='tools/list'){
+   result=await api('/rpc',{method,params});if(method==='tools/call'&&params.name==='tripo_download')await downloads();
+  }else if(method==='ui/open-link'){
+   const url=new URL(params.url);if(!['https:','http:'].includes(url.protocol))throw Error('仅支持 HTTP(S) 链接');window.open(url.href,'_blank','noopener,noreferrer');result={};
+  }else if(method==='ui/request-display-mode')result={mode:'fullscreen'};
+  else if(method==='ui/update-model-context'||method==='notifications/message'||method==='ui/notifications/size-changed')result={};
+  else if(method==='ui/message'){
+   document.getElementById('contextText').textContent=(params.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');document.getElementById('context').showModal();result={};
+  }else if(method==='ui/resource-teardown')result={};
+  else throw Error('此本地宿主暂未实现：'+method);
+  if(id!==undefined)send({jsonrpc:'2.0',id,result});
+ }catch(err){if(id!==undefined)send({jsonrpc:'2.0',id,error:{code:-32000,message:String(err.message)}});note(err.message);}
+});
+document.getElementById('refresh').onclick=()=>Promise.all([downloads(),checkImports()]).catch(e=>note(e.message));
+document.getElementById('closeContext').onclick=()=>document.getElementById('context').close();
+document.getElementById('import').onclick=async()=>{
+ const v=document.getElementById('files').value;
+ if(v==='')return note('请先下载 GLB / FBX / OBJ / STL 模型。');
+ document.getElementById('import').disabled=true;
+ try{
+  const receipt=await api('/import',{index:Number(v)});importId=receipt.id;showReceipt(receipt);
+ }catch(e){document.getElementById('import').disabled=false;note(e.message);}
+};
+window.addEventListener('resize',()=>send({jsonrpc:'2.0',method:'ui/notifications/host-context-changed',params:context()}));
+(async()=>{try{note("正在加载工作台资源…");if(!token)throw Error('请从 Blender 重新打开工作台。');const data=await api('/bootstrap');initial=data.initial;target=data.target||'Blender';const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src data: blob:; worker-src blob:; font-src data:;\">";const html=data.html.replace(/<head[^>]*>/i,m=>m+policy);note('资源已接收，正在启动工作台…');app.srcdoc=html;}catch(e){const box=document.getElementById('error');box.hidden=false;box.textContent=e.message;note('连接失败');}})();
+window.addEventListener('beforeunload',()=>{if(blobUrl)URL.revokeObjectURL(blobUrl);});
+</script></body></html>

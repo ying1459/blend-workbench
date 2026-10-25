@@ -1,0 +1,42 @@
+# Local reference checkout, generated builds and private QA artifacts.
+/reference/
+/release/
+/test-results/
+
+# Python / Node environments and caches.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+node_modules/
+*.egg-info/
+
+# Credentials and local-only configuration.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+auth.json
+credentials.json
+*.local.json
+
+# Blender projects, generated media, backups and logs are not source code.
+*.blend
+*.blend[0-9]*
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.mp4
+*.mov
+*.zip
+*.log
+*.tmp
+*.bw-update
+.DS_Store
+Thumbs.db
+

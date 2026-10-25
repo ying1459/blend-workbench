@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Blend Workbench</title>
+<style>
+body{font:13px/1.6 system-ui;background:#161a21;color:#e4e8f0;width:335px;padding:16px;margin:0}h2{font-size:17px;margin:0 0 6px}p{color:#a9b3c3;margin:8px 0}input,select,button{box-sizing:border-box;width:100%;background:#242d3a;border:1px solid #424e60;border-radius:7px;color:inherit;padding:9px;margin:5px 0}button{background:#32486a;cursor:pointer}label{display:block;margin-top:10px}input[type=checkbox]{width:auto}#status{white-space:pre-wrap;color:#bed4f5;font-size:12px}.small{font-size:11px}
+</style><h2>网页账号 → Blender 画布</h2><p>在已登录的生成页打开伴侣。只连接当前页，首次标记输入框和生成按钮。</p>
+<label>Blender「网页连接」复制的配对码<input id="pair" type="password" placeholder="http://127.0.0.1:…/#token=…" autocomplete="off"></label><button id="pairButton">配对本机 Blender</button>
+<label>账号服务<select id="service"><option value="RUNNINGHUB">RunningHub 网页</option><option value="TRIPO_WEB">Tripo 官网</option><option value="CHATGPT_WEB">ChatGPT 网页（非 Codex CLI）</option><option value="CLAUDE_WEB">Claude 网页</option><option value="ANTIGRAVITY_WEB">Antigravity Remote Control</option></select></label>
+<label>当前页面用途<select id="kind"><option value="VIDEO">视频</option><option value="IMAGE">图片</option><option value="MESH">3D 模型</option><option value="TEXT">文本</option></select></label>
+<label><input id="auto" type="checkbox"> 收到画布任务后，点击已标记的生成按钮</label><p class="small">可能消耗网站账号额度。默认只填入；网站验证、付款、额度弹窗由你处理。模型、尺寸、时长沿用网页当前设置。</p>
+<button id="bindButton">绑定当前生成页</button><button id="disconnect">断开当前页</button><div id="status" role="status"></div><script src="popup.js"></script></html>

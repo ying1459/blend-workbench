@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Blend Workbench 网页伴侣",
+  "version": "0.7.2",
+  "description": "将自己已登录的生成页面绑定到 Blender 生成画布；不读取账号 Cookie，不调用付费生成 API。",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_popup": "popup.html", "default_title": "绑定到 Blender 生成画布"}
+}
